@@ -1,0 +1,57 @@
+name: Actualitzar IPC i publicar a GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  # Cada dilluns a les 07:00 UTC: l'INE publica l'IPC a mitjan mes, així
+  # que com a molt la calculadora va una setmana per darrere.
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  actualitza:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Descarregar l'IPC de l'INE
+        # Si l'INE falla, es publica igualment amb l'última dada guardada.
+        continue-on-error: true
+        run: python scripts/actualitza_ipc.py
+      - name: Guardar les dades noves al repositori
+        run: |
+          if ! git diff --quiet -- data/ipc.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+            git add data/ipc.json
+            git commit -m "Actualitzar IPC ($(python -c 'import json;print(json.load(open("data/ipc.json"))["ultim"]["etiqueta"])'))"
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - name: Preparar els fitxers de la web
+        run: mkdir _site && cp -r index.html exemple.html data _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publica:
+    needs: actualitza
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

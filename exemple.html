@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exemple d'inserció · Calculadora IPC</title>
+<meta name="robots" content="noindex">
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 16px; background: #f7f6f4; color: #1b1a18; }
+  pre { background: #fff; border: 1px solid #ccc; padding: 12px; overflow-x: auto; font-size: .8rem; }
+</style>
+</head>
+<body>
+  <h1>Exemple d'inserció</h1>
+  <p>Així es veu la calculadora dins d'una altra pàgina. L'iframe s'ajusta sol a l'alçària del contingut.</p>
+
+  <!-- INICI codi d'inserció -->
+  <iframe id="calculadora-ipc" src="./" title="Calculadora IPC: quant hauries de cobrar?"
+    style="width:100%;border:0;height:520px;display:block" loading="lazy"></iframe>
+  <script>
+    window.addEventListener("message", function (e) {
+      if (e.data && e.data.tipus === "calculadora-ipc:alcaria") {
+        document.getElementById("calculadora-ipc").style.height = e.data.alcaria + "px";
+      }
+    });
+  </script>
+  <!-- FI codi d'inserció -->
+
+  <p>Text de la pàgina que continua després de la calculadora.</p>
+</body>
+</html>

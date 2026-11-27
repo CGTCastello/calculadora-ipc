@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quant hauries de cobrar? · Calculadora IPC · CGT Castelló</title>
+<meta name="description" content="Calcula quant hauries de cobrar hui per a mantindre el poder adquisitiu del teu sou segons l'IPC de la província de Castelló (INE).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Open+Sans:wght@400;600;700;800&display=swap">
+<style>
+  /* Sistema de disseny CGT Castelló (alineat amb cgtcastello.org):
+     roig, negre i groc; Anton per a titulars, Open Sans per al text;
+     cantons rectes. Fons blanc i sense capçalera per a poder incrustar-la. */
+  :root {
+    --roig: #d81f1f;
+    --roig-fosc: #b01818;
+    --negre: #1b1a18;
+    --gris: #5f5e59;
+    --gris-clar: #e4e2dd;
+    --blanc: #fff;
+    --titol: "Anton", "Arial Narrow", Impact, sans-serif;
+    --text: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--blanc); }
+  body {
+    font-family: var(--text);
+    color: var(--negre);
+    line-height: 1.55;
+    padding: 16px;
+  }
+  .calc-caixa {
+    max-width: 760px; margin: 0 auto;
+    border: 2px solid var(--negre);
+    padding: 1.4rem;
+    background: var(--blanc);
+  }
+  h1 {
+    font-family: var(--titol); font-weight: 400;
+    text-transform: uppercase; letter-spacing: .5px;
+    font-size: clamp(1.5rem, 5vw, 2.1rem); line-height: 1.1;
+    margin: 0 0 .5rem;
+  }
+  /* barra roja inclinada davant del títol, com a cgtcastello.org */
+  h1::before {
+    content: "/";
+    font-family: var(--text); font-style: italic; font-weight: 900;
+    font-size: .62em; color: var(--roig);
+    margin-right: .35em; vertical-align: 1px;
+  }
+  p { margin: .4rem 0 1rem; }
+  a { color: var(--roig-fosc); }
+
+  .calc-camps { display: grid; gap: 1.2rem; }
+  @media (min-width: 560px) { .calc-camps { grid-template-columns: 1fr 1fr; } }
+  label {
+    font-weight: 800; font-size: .78rem; display: block;
+    text-transform: uppercase; letter-spacing: .05em;
+  }
+  input, select {
+    width: 100%; padding: .5rem; font-size: 1.1rem; margin-top: .3rem;
+    font-family: var(--text); color: var(--negre);
+    border: 2px solid var(--negre); border-radius: 0; background: var(--blanc);
+  }
+  input:focus, select:focus { outline: 3px solid var(--roig); outline-offset: 0; }
+
+  .calc-resultats {
+    display: grid; gap: 1rem; margin-top: 1.5rem;
+  }
+  @media (min-width: 560px) { .calc-resultats { grid-template-columns: 1fr 1fr; } }
+  .resultat { border-top: 3px solid var(--gris-clar); padding-top: .5rem; }
+  .resultat strong {
+    display: block; font-family: var(--titol); font-weight: 400;
+    font-size: 2rem; letter-spacing: .5px; line-height: 1.2;
+  }
+  .resultat.perdua strong { color: var(--roig); }
+  .resultat span { font-size: .85rem; color: var(--gris); }
+  .calc-nota { font-size: .75rem; color: var(--gris); margin: 1.2rem 0 0; }
+  .avis { color: var(--roig-fosc); font-weight: 700; }
+</style>
+</head>
+<body>
+  <main class="calc-caixa">
+    <h1>Quant hauries de cobrar?</h1>
+    <p>La inflació acumulada des de l'any que tries, aplicada al teu sou:
+      si no te l'han pujat des de llavors, açò és el que estàs perdent.</p>
+
+    <div class="calc-camps">
+      <div>
+        <label for="inpSalari">Salari net mensual (€)</label>
+        <input type="number" id="inpSalari" min="0" max="10000" step="10" value="1300" inputmode="numeric">
+      </div>
+      <div>
+        <label for="inpAny">Des de l'any…</label>
+        <select id="inpAny"></select>
+      </div>
+    </div>
+
+    <div class="calc-resultats" aria-live="polite">
+      <div class="resultat" id="resPoder">
+        <strong>–</strong>
+        <span id="resPoderNota"></span>
+      </div>
+      <div class="resultat perdua" id="resPerdua">
+        <strong>–</strong>
+        <span id="resPerduaNota"></span>
+      </div>
+    </div>
+
+    <p class="avis" id="avisError" hidden>No s'han pogut carregar les dades de l'IPC.</p>
+
+    <p class="calc-nota">Càlcul orientatiu fet al teu navegador: no s'envia
+      cap dada. IPC general de la província de Castelló
+      (<a id="enllacFont" href="https://www.ine.es/jaxiT3/Tabla.htm?t=24081" target="_blank" rel="noopener">INE</a>),
+      acumulat des de la mitjana de l'any triat fins a l'última dada mensual
+      (<span id="ultimaDada">–</span>). Una iniciativa de
+      <a href="https://cgtcastello.org" target="_blank" rel="noopener">CGT Castelló</a>.</p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  var FMT = new Intl.NumberFormat("ca-ES", { maximumFractionDigits: 1 });
+  var FMT0 = new Intl.NumberFormat("ca-ES", { maximumFractionDigits: 0 });
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Si la pàgina va dins d'un iframe, avisa la pàgina mare de l'alçària
+  // perquè puga ajustar l'iframe (vegeu el codi d'inserció al README).
+  function informaAlcaria() {
+    if (window.parent === window) return;
+    window.parent.postMessage({
+      tipus: "calculadora-ipc:alcaria",
+      alcaria: document.documentElement.scrollHeight
+    }, "*");
+  }
+  window.addEventListener("load", informaAlcaria);
+  window.addEventListener("resize", informaAlcaria);
+  if (window.ResizeObserver) new ResizeObserver(informaAlcaria).observe(document.body);
+
+  function inicia(ipc) {
+    var salari = $("inpSalari"), anyRef = $("inpAny");
+    var anys = Object.keys(ipc.anual).sort().reverse();
+    anys.forEach(function (a) {
+      var op = document.createElement("option");
+      op.value = a; op.textContent = a;
+      if (a === "2020") op.selected = true;
+      anyRef.appendChild(op);
+    });
+    $("ultimaDada").textContent = ipc.ultim.etiqueta;
+    if (ipc.font && ipc.font.url) $("enllacFont").href = ipc.font.url;
+
+    function calcula() {
+      var s = parseFloat(salari.value) || 0;
+      if (s <= 0) return;
+      var any = anyRef.value;
+      var factor = ipc.ultim.valor / ipc.anual[any];
+      var equivalent = s * factor;
+      var diferencia = equivalent - s;
+      $("resPoder").querySelector("strong").textContent = FMT0.format(equivalent) + " €";
+      $("resPoderNota").textContent =
+        "hauries de cobrar hui per a comprar el mateix que amb " +
+        FMT0.format(s) + " € l'any " + any + " (inflació provincial " +
+        (factor >= 1 ? "+" : "") + FMT.format(100 * (factor - 1)) +
+        "% fins a " + ipc.ultim.etiqueta + ")";
+      $("resPerdua").querySelector("strong").textContent =
+        (diferencia >= 0 ? "−" : "+") + FMT0.format(Math.abs(diferencia)) + " €/mes";
+      $("resPerduaNota").textContent =
+        "de poder adquisitiu estàs " + (diferencia >= 0 ? "perdent" : "guanyant") +
+        " cada mes si cobres igual que l'any " + any;
+      informaAlcaria();
+    }
+
+    [salari, anyRef].forEach(function (el) {
+      el.addEventListener("input", calcula);
+      el.addEventListener("change", calcula);
+    });
+    calcula();
+  }
+
+  fetch("data/ipc.json", { cache: "no-cache" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(inicia)
+    .catch(function (err) {
+      console.error("Error carregant l'IPC:", err);
+      $("avisError").hidden = false;
+      informaAlcaria();
+    });
+})();
+</script>
+</body>
+</html>
